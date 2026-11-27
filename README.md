@@ -1,4 +1,4 @@
-﻿# VS Code 便携版安装器 + 更新器
+# VS Code 便携版安装器 + 更新器
 
 [![build](https://github.com/Be-QF/VSCodeUpdater/actions/workflows/build.yml/badge.svg)](https://github.com/Be-QF/VSCodeUpdater/actions/workflows/build.yml)
 [![release](https://img.shields.io/github/v/release/Be-QF/VSCodeUpdater?color=blue)](https://github.com/Be-QF/VSCodeUpdater/releases/latest)
