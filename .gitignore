@@ -1,0 +1,16 @@
+﻿# 编译产物（csc 偶尔留下的临时文件）
+bin/*_VSCodeUpdater.exe
+
+# 用户设置与日志（不同机器上的本地文件）
+settings.ini
+updater.log
+
+# 临时/测试目录
+_test/
+tmp/
+*.tmp
+
+# Visual Studio / Rider 本地文件
+.vs/
+.idea/
+*.user

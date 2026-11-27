@@ -1,0 +1,61 @@
+name: build
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 编译
+        shell: pwsh
+        run: ./build.ps1
+
+      - name: 检查产物
+        shell: pwsh
+        run: |
+          $exe = Get-Item bin/VSCodeUpdater.exe
+          Write-Host "产物：$($exe.FullName) ($([math]::Round($exe.Length/1KB,1)) KB)"
+          & bin/VSCodeUpdater.exe --help
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: VSCodeUpdater
+          path: bin/VSCodeUpdater.exe
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 编译
+        shell: pwsh
+        run: ./build.ps1
+
+      - name: 打包
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          Copy-Item bin/VSCodeUpdater.exe out/
+          Copy-Item README.md out/
+          Compress-Archive -Path out/* -DestinationPath "VSCodeUpdater-${{ github.ref_name }}.zip"
+
+      - name: 发布 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            bin/VSCodeUpdater.exe
+            VSCodeUpdater-${{ github.ref_name }}.zip
+          generate_release_notes: true
