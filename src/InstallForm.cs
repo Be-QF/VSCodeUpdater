@@ -123,7 +123,8 @@ namespace VSCodeUpdater
                     Channel = _channel,
                     Arch = _arch,
                     CreateDataFolder = _chkData.Checked,
-                    CreateShortcut = _chkShortcut.Checked
+                    CreateShortcut = _chkShortcut.Checked,
+                    Settings = _settings
                 };
                 InstallOutcome outcome = await InstallRunner.RunAsync(request, new Sink(this), _cts.Token);
 

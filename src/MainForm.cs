@@ -61,6 +61,8 @@ namespace VSCodeUpdater
         private CheckBox _chkKeepBackup;
         private CheckBox _chkLaunchAfter;
         private CheckBox _chkAutoCheck;
+        private Label _lblDownload;
+        private Button _btnDownloadSettings;
         private CheckBox _chkAutoUpdate;
         private CheckBox _chkAutoStart;
         private CheckBox _chkHideToTray;
@@ -176,8 +178,19 @@ namespace VSCodeUpdater
             _chkAutoCheck = MakeCheck("启动时检查一次", 330, 184, 130, 24);
             _chkHideToTray = MakeCheck("关闭窗口后驻留托盘", 466, 184, 168, 24);
 
-            Label tip = MakeLabel("更新前会自动关闭正在运行的 VS Code", 20, 210, 320, 22, new Font("Microsoft YaHei UI", 8.25F), MutedColor);
-            tip.TextAlign = ContentAlignment.MiddleLeft;
+            _lblDownload = MakeLabel("下载：内置下载", 20, 210, 320, 22, new Font("Microsoft YaHei UI", 8.25F), MutedColor);
+            _lblDownload.TextAlign = ContentAlignment.MiddleLeft;
+
+            _btnDownloadSettings = MakeButton("下载设置…", 344, 206, 112, 28, false, OnDownloadSettings);
+            Controls.Add(_btnDownloadSettings);
+
+            Label tip = MakeLabel("更新前会自动关闭正在运行的 VS Code", 468, 210, 296, 22,
+                new Font("Microsoft YaHei UI", 8.25F), MutedColor);
+            tip.TextAlign = ContentAlignment.MiddleRight;
+
+            var dlTip = new ToolTip();
+            dlTip.SetToolTip(_btnDownloadSettings, "选择用内置下载，或把下载任务交给本机的 Gopeed（支持 API 令牌）");
+            dlTip.SetToolTip(_lblDownload, "当前下载方式");
 
             Label intervalLabel = MakeLabel("自动检查", 20, 240, 62, 22, null, MutedColor);
             intervalLabel.TextAlign = ContentAlignment.MiddleLeft;
@@ -327,6 +340,41 @@ namespace VSCodeUpdater
             _chkAutoStart.Checked = AutoStart.IsEnabled();
             _chkHideToTray.Checked = _settings.HideToTray;
             _cboInterval.SelectedIndex = IntervalToIndex(_settings.CheckIntervalMinutes);
+            UpdateDownloadLabel();
+        }
+
+        private void UpdateDownloadLabel()
+        {
+            if (_lblDownload == null || _lblDownload.IsDisposed) return;
+            if (_settings.GopeedEnabled)
+            {
+                string url = string.IsNullOrWhiteSpace(_settings.GopeedUrl) ? "http://127.0.0.1:9999" : _settings.GopeedUrl;
+                _lblDownload.Text = "下载：Gopeed（" + url.Replace("http://", "").Replace("https://", "") + "）";
+                _lblDownload.ForeColor = AccentColor;
+            }
+            else
+            {
+                _lblDownload.Text = "下载：内置下载";
+                _lblDownload.ForeColor = MutedColor;
+            }
+        }
+
+        /// <summary>下载设置：内置下载 / Gopeed。</summary>
+        private void OnDownloadSettings(object sender, EventArgs e)
+        {
+            using (var dialog = new GopeedForm(_settings))
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                UpdateDownloadLabel();
+                if (_settings.GopeedEnabled)
+                {
+                    Log("下载方式已切换为 Gopeed（" + _settings.GopeedUrl + "）。", LogKind.Info);
+                }
+                else
+                {
+                    Log("下载方式已切换为内置下载。", LogKind.Info);
+                }
+            }
         }
 
         private void CollectSettings()
@@ -770,7 +818,8 @@ namespace VSCodeUpdater
                     Channel = channel,
                     Arch = arch,
                     KeepBackup = _chkKeepBackup.Checked,
-                    LatestVersion = latest
+                    LatestVersion = latest,
+                    Settings = _settings
                 };
                 UpdateOutcome outcome = _controller != null
                     ? await _controller.RunUpdateFromUiAsync(target, channel, arch, _chkKeepBackup.Checked, latest, sink, token)

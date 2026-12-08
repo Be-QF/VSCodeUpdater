@@ -386,7 +386,8 @@ namespace VSCodeUpdater
                     Channel = _settings.Channel,
                     Arch = string.IsNullOrEmpty(info.Arch) || info.Arch == "x86" ? _settings.Arch : info.Arch,
                     KeepBackup = _settings.KeepBackup,
-                    LatestVersion = latest
+                    LatestVersion = latest,
+                    Settings = _settings
                 };
 
                 UpdateOutcome outcome = await UpdateRunner.RunAsync(request, new PopupSink(popup), _updateCancel.Token);
@@ -439,7 +440,8 @@ namespace VSCodeUpdater
                     Channel = channel,
                     Arch = arch,
                     KeepBackup = keepBackup,
-                    LatestVersion = latestVersion
+                    LatestVersion = latestVersion,
+                    Settings = _settings
                 };
                 UpdateOutcome outcome = await UpdateRunner.RunAsync(request, sink, token);
                 _latestVersion = outcome.ToVersion;

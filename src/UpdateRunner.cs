@@ -21,6 +21,9 @@ namespace VSCodeUpdater
         public string Arch = "x64";
         public bool KeepBackup;
         public string LatestVersion;
+
+        /// <summary>下载方式等设置（决定用内置下载还是 Gopeed）。</summary>
+        public Settings Settings;
     }
 
     internal sealed class UpdateOutcome
@@ -73,8 +76,8 @@ namespace VSCodeUpdater
                         sink.Progress(-1, "正在下载… " + Util.FormatBytes(p.Received));
                     }
                 });
-                DownloadResult download = await Task.Run(() =>
-                    UpdateService.DownloadAsync(request.Channel, request.Arch, tempRoot, progress, token));
+                DownloadResult download = await DownloadService.DownloadAsync(request.Settings, request.Channel,
+                    request.Arch, tempRoot, progress, token, delegate (string message, LogKind kind) { sink.Log(message, kind); });
                 sink.Log("下载完成：" + Util.FormatBytes(download.Size), LogKind.Ok);
 
                 if (!string.IsNullOrEmpty(download.Sha256))

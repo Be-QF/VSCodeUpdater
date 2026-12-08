@@ -50,6 +50,7 @@ $references = @(
     'System.IO.Compression.dll'
     'System.IO.Compression.FileSystem.dll'
     'System.Net.Http.dll'
+    'System.Web.Extensions.dll'
     'System.Xml.dll'
     'System.Xml.Linq.dll'
 ) | ForEach-Object { Join-Path $frameworkDir $_ }

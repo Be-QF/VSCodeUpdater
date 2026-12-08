@@ -15,6 +15,9 @@ namespace VSCodeUpdater
 
         /// <summary>给一个本地 zip 就跳过下载（离线/内网安装）。</summary>
         public string ZipPath;
+
+        /// <summary>下载方式等设置（决定用内置下载还是 Gopeed）。</summary>
+        public Settings Settings;
     }
 
     internal sealed class InstallOutcome
@@ -78,8 +81,9 @@ namespace VSCodeUpdater
                             sink.Progress(-1, "正在下载… " + Util.FormatBytes(p.Received));
                         }
                     });
-                    DownloadResult download = await Task.Run(() =>
-                        UpdateService.DownloadAsync(request.Channel, request.Arch, tempRoot, progress, token));
+                    DownloadResult download = await DownloadService.DownloadAsync(request.Settings, request.Channel,
+                        request.Arch, tempRoot, progress, token,
+                        delegate (string message, LogKind kind) { sink.Log(message, kind); });
                     sink.Log("下载完成：" + Util.FormatBytes(download.Size), LogKind.Ok);
 
                     if (!string.IsNullOrEmpty(download.Sha256))

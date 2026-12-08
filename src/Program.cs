@@ -34,6 +34,9 @@ namespace VSCodeUpdater
         public bool Background;
         public bool Shortcut;
         public bool NoData;
+        public string GopeedUrl;
+        public string GopeedToken;
+        public bool NoGopeed;
     }
 
     internal static class Program
@@ -99,6 +102,7 @@ namespace VSCodeUpdater
 
                 var settings = Settings.Load();
                 if (!string.IsNullOrEmpty(options.Path)) settings.InstallPath = options.Path;
+                ApplyDownloadOptions(options, settings);
 
                 using (var controller = new AppController(settings))
                 {
@@ -174,6 +178,15 @@ namespace VSCodeUpdater
                     case "--no-data":
                         options.NoData = true;
                         break;
+                    case "--gopeed":
+                        options.GopeedUrl = NextValue(args, ref i);
+                        break;
+                    case "--gopeed-token":
+                        options.GopeedToken = NextValue(args, ref i);
+                        break;
+                    case "--no-gopeed":
+                        options.NoGopeed = true;
+                        break;
                     case "--help":
                     case "-h":
                     case "/?":
@@ -212,6 +225,31 @@ namespace VSCodeUpdater
             return null;
         }
 
+        /// <summary>把 --gopeed / --gopeed-token / --no-gopeed 写到设置里并保存。</summary>
+        private static void ApplyDownloadOptions(Options options, Settings settings)
+        {
+            if (options == null || settings == null) return;
+            bool changed = false;
+            if (options.NoGopeed && settings.GopeedEnabled)
+            {
+                settings.GopeedEnabled = false;
+                changed = true;
+            }
+            if (!string.IsNullOrWhiteSpace(options.GopeedUrl))
+            {
+                settings.GopeedEnabled = true;
+                settings.GopeedUrl = GopeedClient.NormalizeBaseUrl(options.GopeedUrl);
+                changed = true;
+            }
+            if (!string.IsNullOrEmpty(options.GopeedToken))
+            {
+                settings.GopeedEnabled = true;
+                settings.GopeedToken = options.GopeedToken;
+                changed = true;
+            }
+            if (changed) settings.Save();
+        }
+
         private static string HelpText()
         {
             var sb = new StringBuilder();
@@ -231,7 +269,10 @@ namespace VSCodeUpdater
             sb.AppendLine("      --install            全新安装 VS Code 到 --path 指定的目录");
             sb.AppendLine("      --shortcut           安装时在桌面创建快捷方式");
             sb.AppendLine("      --no-data            安装时不创建 data 目录（默认创建，便携模式）");
-            sb.AppendLine("      --zip <文件>         使用本地压缩包更新（跳过下载）");
+            sb.AppendLine("      --zip <文件>         使用本地压缩包，跳过下载（离线安装/更新）");
+            sb.AppendLine("      --gopeed <地址>      交给本机 Gopeed 下载，例如 http://127.0.0.1:9999");
+            sb.AppendLine("      --gopeed-token <令牌> Gopeed 的 API 令牌（在 Gopeed 设置里配过才需要）");
+            sb.AppendLine("      --no-gopeed          强制用内置下载");
             sb.AppendLine("      --channel <通道>     stable（默认）或 insider");
             sb.AppendLine("      --arch <架构>        x64（默认）或 arm64");
             sb.AppendLine("      --keep-backup        更新后保留旧版本备份目录");
@@ -276,6 +317,7 @@ namespace VSCodeUpdater
         private static int RunCommandLine(Options options)
         {
             var settings = Settings.Load();
+            ApplyDownloadOptions(options, settings);
             string path = !string.IsNullOrEmpty(options.Path) ? options.Path : settings.InstallPath;
             if (string.IsNullOrEmpty(path))
             {
@@ -394,8 +436,9 @@ namespace VSCodeUpdater
                         Console.Write(string.Format("\r下载进度  ：{0,3}%  {1} / {2}   ", percent,
                             Util.FormatBytes(p.Received), Util.FormatBytes(p.Total)));
                     });
-                    DownloadResult download = UpdateService
-                        .DownloadAsync(channel, arch, workDir, progress, CancellationToken.None)
+                    DownloadResult download = DownloadService
+                        .DownloadAsync(settings, channel, arch, workDir, progress, CancellationToken.None,
+                            delegate (string message, LogKind kind) { Console.WriteLine(message); })
                         .GetAwaiter().GetResult();
                     Console.WriteLine();
                     Console.WriteLine("下载完成  ：" + Util.FormatBytes(download.Size));
@@ -453,7 +496,8 @@ namespace VSCodeUpdater
                 Arch = arch,
                 CreateDataFolder = !options.NoData,
                 CreateShortcut = options.Shortcut,
-                ZipPath = options.Zip
+                ZipPath = options.Zip,
+                Settings = settings
             };
 
             if (!string.IsNullOrEmpty(options.Zip))
@@ -488,7 +532,7 @@ namespace VSCodeUpdater
             {
                 Console.WriteLine();
                 Console.WriteLine("错误      ：" + ex.Message);
-                LogFile.Write("安装失败：" + ex.Message);
+                LogFile.Write("安装失败：" + ex);
                 return 1;
             }
         }

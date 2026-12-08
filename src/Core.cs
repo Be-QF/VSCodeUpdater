@@ -20,7 +20,7 @@ namespace VSCodeUpdater
     internal static class AppInfo
     {
         public const string Name = "VS Code 便携版更新器";
-        public const string Version = "1.0.0";
+        public const string Version = "1.1.0";
         public const string BaseUrl = "https://update.code.visualstudio.com";
     }
 
@@ -56,6 +56,12 @@ namespace VSCodeUpdater
         public string SkippedVersion = "";
         public bool InstallCreateData = true;
         public bool InstallShortcut = true;
+
+        // 下载方式：内置 HttpClient，或交给本机的 Gopeed
+        public bool GopeedEnabled = false;
+        public string GopeedUrl = "http://127.0.0.1:9999";
+        public string GopeedToken = "";
+        public bool GopeedFallback = true;
 
         public static Settings Load()
         {
@@ -116,6 +122,18 @@ namespace VSCodeUpdater
                         case "installshortcut":
                             settings.InstallShortcut = value != "0";
                             break;
+                        case "gopeedenabled":
+                            settings.GopeedEnabled = value == "1";
+                            break;
+                        case "gopeedurl":
+                            if (!string.IsNullOrWhiteSpace(value)) settings.GopeedUrl = value.TrimEnd('/');
+                            break;
+                        case "gopeedtoken":
+                            settings.GopeedToken = value;
+                            break;
+                        case "gopeedfallback":
+                            settings.GopeedFallback = value != "0";
+                            break;
                     }
                 }
             }
@@ -146,6 +164,10 @@ namespace VSCodeUpdater
                 sb.AppendLine("skipversion=" + (SkippedVersion ?? ""));
                 sb.AppendLine("installdata=" + (InstallCreateData ? "1" : "0"));
                 sb.AppendLine("installshortcut=" + (InstallShortcut ? "1" : "0"));
+                sb.AppendLine("gopeedenabled=" + (GopeedEnabled ? "1" : "0"));
+                sb.AppendLine("gopeedurl=" + (string.IsNullOrWhiteSpace(GopeedUrl) ? "http://127.0.0.1:9999" : GopeedUrl));
+                sb.AppendLine("gopeedtoken=" + (GopeedToken ?? ""));
+                sb.AppendLine("gopeedfallback=" + (GopeedFallback ? "1" : "0"));
                 File.WriteAllText(AppPaths.SettingsFile, sb.ToString(), Encoding.UTF8);
             }
             catch
@@ -883,6 +905,10 @@ namespace VSCodeUpdater
                     File.Copy(src, dst, true);
                     return;
                 }
+                catch (ArgumentException ex)
+                {
+                    throw new UpdateException(string.Format("复制文件失败：{0}\n→ {1}\n{2}", source, destination, ex.Message));
+                }
                 catch (Exception ex)
                 {
                     if (!(ex is UnauthorizedAccessException) && !(ex is IOException)) throw;
@@ -1283,6 +1309,8 @@ namespace VSCodeUpdater
 
         public static void TryDeleteDirectory(string dir)
         {
+            // 调试时设 VSCodeUpdater_KEEP_TEMP=1 可以保留临时目录，方便排查
+            if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("VSCodeUpdater_KEEP_TEMP"))) return;
             try
             {
                 if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir)) Directory.Delete(dir, true);
